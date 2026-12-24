@@ -1,0 +1,19 @@
+---
+class: standard
+completed: 2026-12-24T18:17:37Z
+created: 2026-12-24T17:58:55Z
+id: 11
+priority: medium
+started: 2026-12-24T18:00:24Z
+status: done
+title: 'REST: bad input and upstream failures answer with a JSON error'
+updated: 2026-12-24T18:17:37Z
+---
+
+POST /api/requirements checks nothing: {"items":"x"}, {"items":[1]} and [1] give a 500 with an HTML page, broken JSON gives 200 with an empty answer, [{}] warns, "base_only":"false" counts as true. MCP refuses the same types with "Invalid arguments". /api/maps/<unknown> gives a 500 when the upstream answers 404.
+
+Wanted: 400 with a JSON error for bad input, 502 (404 where the upstream says so) for an upstream failure. OpenAPI names items and items[].item as required and the defaults of count and base_only.
+
+Boolean query parameters: "off" and an empty value count differently from one parameter to the next. 0, false, no and off are false; an empty value means the default.
+
+Uncommitted: 400 JSON for bad body/limit/category, 404/502 JSON for upstream failures (500 JSON otherwise), booleans 0/false/no/off false and empty = default, OpenAPI required/defaults/400.
