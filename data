@@ -1,0 +1,15 @@
+---
+class: standard
+completed: 2026-12-24T20:02:46Z
+created: 2026-12-24T19:09:13Z
+id: 13
+priority: medium
+started: 2026-12-24T19:15:37Z
+status: done
+title: 'Items: give the cached answers a lifetime'
+updated: 2026-12-24T20:02:46Z
+---
+
+Only traders has a TTL here. Without one for items neither the cached answers nor the item index of calculate_requirements expire, so a long-running server never sees new items (WWW::MetaForge k55 ties the index to the lifetime of the answers). Set a TTL for items, and check the other endpoints; document the values.
+
+Done on main (uncommitted): %CACHE_TTL (items/arcs/quests/hideout/map_data 6h, traders 1h, weekly_trials 15m), README, POD, Changes, t/cache.t. 68 tests green against WWW::MetaForge worktree nacht and main 0.100. Item index expiry needs the next WWW::MetaForge release; raise the cpanfile floor then.
