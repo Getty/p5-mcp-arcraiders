@@ -1,0 +1,17 @@
+---
+class: standard
+completed: 2026-12-24T18:24:25Z
+created: 2026-12-24T18:17:44Z
+id: 12
+priority: high
+started: 2026-12-24T18:18:12Z
+status: done
+title: 'Docker: run in production mode'
+updated: 2026-12-24T18:24:25Z
+---
+
+Dockerfile:35 and docker-compose.example.yml:11 start the server in development mode. Every unknown path answers with a 28 kB HTML page that shows internal paths. Use `-m production` or MOJO_MODE=production in both places; unknown paths below /api answer 404 as JSON.
+
+Also: OpenAPI declares 400 only for /api/requirements, though items, events, maps and hideout return it too, and 502 nowhere. An empty `level=` or `region=` is a 400 while an empty `limit=` means the default: treat them alike. `count: -5` is accepted by REST and MCP: refuse it in both.
+
+Uncommitted: -m production in Dockerfile and compose; unknown paths under /api are JSON 404; OpenAPI 400/502 where they occur; empty level=/region= mean none; count has minimum 0 (MCP and REST). Image not built.
