@@ -1,0 +1,15 @@
+---
+class: standard
+completed: 2026-12-24T18:17:30Z
+created: 2026-12-24T17:58:48Z
+id: 10
+priority: medium
+started: 2026-12-24T18:00:17Z
+status: done
+title: 'README and Changes: describe the first release'
+updated: 2026-12-24T18:17:30Z
+---
+
+README says get_quests returns rewards and a manifest (it returns the overview), get_quest_details is missing from the table, and "an empty result is a plain sentence" does not hold for REST and search_items. Changes reads like a development history ("New tools", "also") and leaves out calculate_requirements. The core skill says METAFORGE_LIB is prepended; the script appends it.
+
+Uncommitted: README overview/get_quest_details/empty results corrected, Changes describes the first release incl. calculate_requirements, skill says METAFORGE_LIB is appended.
