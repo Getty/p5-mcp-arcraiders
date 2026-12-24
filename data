@@ -1,0 +1,19 @@
+---
+class: standard
+completed: 2026-12-24T18:16:30Z
+created: 2026-08-31T04:35:59Z
+id: 1
+priority: high
+started: 2026-12-24T17:34:50Z
+status: done
+tags:
+- surface-sync
+title: find_item_seller missing from REST + OpenAPI surface
+updated: 2026-12-24T18:16:30Z
+---
+
+find_item_seller is registered as an MCP tool in lib/MCP/ArcRaiders.pm but has no /api route and no operationId in /openapi.json (bin/mcp-arcraiders-http). ChatGPT/REST clients cannot reach it. Decide: add the REST route + OpenAPI path to match, or document it as intentionally MCP-only.
+
+Already done by 91abd88: REST route /api/items/:name/sellers and OpenAPI findItemSeller exist; t/rest.t covers it (green). Follow-up in this change (uncommitted): the route rendered the character string as raw data and failed on non-ASCII names; now rendered as text (see k5).
+
+Uncommitted: name placeholders are now *name, *quest, #map, so dots and slashes (%2F) reach the lookup; sellers route before the item route. Tests in t/rest.t (red before). A proxy that rejects encoded slashes would block %2F (documented).
