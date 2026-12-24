@@ -8,7 +8,7 @@ services:
     environment:
       - PERL5LIB=/app/lib:/app/metaforge-lib
       - METAFORGE_LIB=/app/metaforge-lib
-    command: ["perl", "bin/mcp-arcraiders-http", "daemon", "-l", "http://*:3939"]
+    command: ["perl", "bin/mcp-arcraiders-http", "daemon", "-m", "production", "-l", "http://*:3939"]
     restart: unless-stopped
     labels:
       - "traefik.enable=true"

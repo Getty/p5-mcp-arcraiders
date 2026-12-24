@@ -807,7 +807,7 @@ sub _build_server {
             type       => 'object',
             properties => {
               item  => { type => 'string', description => 'Item name' },
-              count => { type => 'integer', description => 'Quantity needed', default => 1 },
+              count => { type => 'integer', description => 'Quantity needed', default => 1, minimum => 0 },
             },
             required => ['item'],
           },
@@ -1113,7 +1113,7 @@ B<Parameters:>
 
 =over
 
-=item * C<items> (array, required) - List of items: [{item: "Item Name", count: 1}, ...]
+=item * C<items> (array, required) - List of items: [{item: "Item Name", count: 1}, ...]; a count must not be negative
 
 =item * C<base_only> (boolean, default: false) - If true, recursively resolve to raw/base materials only
 

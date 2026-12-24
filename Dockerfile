@@ -32,4 +32,4 @@ COPY bin/ bin/
 RUN chmod +x bin/*
 
 # Run the HTTP server
-CMD ["perl", "bin/mcp-arcraiders-http", "daemon", "-l", "http://*:3939"]
+CMD ["perl", "bin/mcp-arcraiders-http", "daemon", "-m", "production", "-l", "http://*:3939"]

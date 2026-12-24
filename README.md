@@ -77,7 +77,7 @@ The distribution ships two executables:
 ### HTTP server
 
 ```bash
-mcp-arcraiders-http daemon -l http://*:3939
+mcp-arcraiders-http daemon -m production -l http://*:3939
 ```
 
 Claude Desktop connects to the MCP endpoint:
@@ -91,7 +91,7 @@ Claude Desktop connects to the MCP endpoint:
 ```
 
 The REST API answers errors as JSON: 400 for bad input, 404 for what is not
-there, 502 when the request to MetaForge fails. A slash in an item or quest name
+there (unknown paths under `/api` too), 502 when the request to MetaForge fails. A slash in an item or quest name
 is sent as `%2F`; a proxy in front of the server has to let that through. Boolean
 query parameters are off with `0`, `false`, `no` or `off`.
 

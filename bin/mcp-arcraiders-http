@@ -55,7 +55,7 @@ get '/openapi.json' => sub ($c) {
   }
   $base_url =~ s{/$}{};  # Remove trailing slash
   my $region_parameter = { name => 'region', in => 'query', schema => { type => 'string', enum => [@MCP::ArcRaiders::REGIONS] }, description => 'Server region of the schedule (default: europe)' };
-  $c->render(json => {
+  my $spec = {
     openapi => '3.1.0',
     info => {
       title       => 'ARC Raiders Game Data API',
@@ -213,18 +213,29 @@ get '/openapi.json' => sub ($c) {
                   type => 'object',
                   required => ['items'],
                   properties => {
-                    items     => { type => 'array', items => { type => 'object', required => ['item'], properties => { item => { type => 'string' }, count => { type => 'integer', default => 1 } } } },
+                    items     => { type => 'array', items => { type => 'object', required => ['item'], properties => { item => { type => 'string' }, count => { type => 'integer', default => 1, minimum => 0 } } } },
                     base_only => { type => 'boolean', default => \0, description => 'Resolve to raw materials only' },
                   },
                 },
               },
             },
           },
-          responses => { 200 => { description => 'Required materials' }, 400 => { description => 'Bad input' } },
+          responses => { 200 => { description => 'Required materials' } },
         },
       },
     },
-  });
+  };
+
+  # The error answers: 400 where a route checks its input, 502 wherever
+  # MetaForge is asked (the list of maps is known without it)
+  my %checks_input = map { $_ => 1 } qw(/api/events /api/events/active /api/hideout /api/items /api/maps/{map} /api/requirements);
+  for my $path (keys %{ $spec->{paths} }) {
+    for my $operation (values %{ $spec->{paths}{$path} }) {
+      $operation->{responses}{400} = { description => 'Bad input' } if $checks_input{$path};
+      $operation->{responses}{502} = { description => 'The request to MetaForge failed' } unless $path eq '/api/maps';
+    }
+  }
+  $c->render(json => $spec);
 };
 
 #
@@ -320,6 +331,7 @@ get '/api/ermal' => sub ($c) {
 
 get '/api/hideout' => sub ($c) {
   my $level = $c->param('level');
+  $level = undef unless length($level // '');
   return $c->render(json => { error => 'level must be a positive integer' }, status => 400)
     if defined $level && $level !~ /\A[1-9][0-9]*\z/;
   my ($stations, $message) = $mcp->_hideout_result(station => $c->param('station'), level => $level);
@@ -334,6 +346,7 @@ get '/api/weekly-trials' => sub ($c) {
 # The events of a region; an unknown region would silently answer with europe
 sub _region_events ($c) {
   my $region = $c->param('region');
+  $region = undef unless length($region // '');
   unless (!defined $region || grep { $_ eq $region } @MCP::ArcRaiders::REGIONS) {
     $c->render(json => { error => 'region must be one of: ' . join(', ', @MCP::ArcRaiders::REGIONS) }, status => 400);
     return undef;
@@ -383,7 +396,7 @@ post '/api/requirements' => sub ($c) {
   my $data = $c->req->json;
   # The same checks as the MCP tool; validate_input is true for bad input
   return _bad_request($c, 'the body must be a JSON object with items, a list of {item: string, count: integer},'
-      . ' and an optional boolean base_only')
+      . ' with count not negative, and an optional boolean base_only')
     unless ref $data eq 'HASH' && !_tool('calculate_requirements')->validate_input($data);
   my $items = $data->{items};
   my $base_only = $data->{base_only};
@@ -400,6 +413,11 @@ post '/api/requirements' => sub ($c) {
   } @{$result->{requirements}};
 
   $c->render(json => { requirements => \@requirements, missing => $result->{missing} });
+};
+
+# Whatever else is asked below /api, after all the routes above
+any '/api/*unknown' => { unknown => '' } => sub ($c) {
+  $c->render(json => { error => 'Not found' }, status => 404);
 };
 
 # Helper functions: the shapers of MCP::ArcRaiders, so MCP and REST answer alike

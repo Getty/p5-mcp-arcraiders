@@ -266,6 +266,50 @@ subtest 'REST: boolean parameters' => sub {
     $t->get_ok('/api/weekly-trials')->tx->res->json, 'and an empty include_all');
 };
 
+subtest 'unknown paths below /api' => sub {
+  for my $url (qw(/api /api/ /api/nope /api/maps/a/b /api/events/never)) {
+    $t->get_ok($url)->status_is(404)->content_type_like(qr{^application/json})->json_is('/error', 'Not found');
+  }
+  $t->post_ok('/api/nope' => json => {})->status_is(404)->json_is('/error', 'Not found');
+};
+
+subtest 'the containers run in production mode' => sub {
+  for my $file (qw(Dockerfile docker-compose.example.yml)) {
+    like(path($FindBin::Bin, '..', $file)->slurp, qr/"daemon",\s*"-m",\s*"production"/, $file);
+  }
+};
+
+subtest 'the OpenAPI error answers' => sub {
+  my $spec = $t->get_ok('/openapi.json')->tx->res->json;
+  my @bad_input = qw(/api/events /api/events/active /api/hideout /api/items /api/maps/{map} /api/requirements);
+  my @got = grep { my $p = $spec->{paths}{$_}; grep { $p->{$_}{responses}{400} } keys %$p } sort keys %{ $spec->{paths} };
+  is_deeply(\@got, \@bad_input, '400 where bad input is answered with it');
+  my @without = grep { my $p = $spec->{paths}{$_}; grep { !$p->{$_}{responses}{502} } keys %$p } sort keys %{ $spec->{paths} };
+  is_deeply(\@without, ['/api/maps'], '502 wherever MetaForge is asked');
+};
+
+subtest 'REST: empty level and region mean none' => sub {
+  is_deeply($t->get_ok('/api/hideout?level=')->status_is(200)->tx->res->json,
+    $t->get_ok('/api/hideout')->tx->res->json, 'level=');
+  for my $path ('/api/events', '/api/events/active') {
+    FrozenClock::at('2026-11-03T08:30:00', sub {
+      is_deeply($t->get_ok("$path?region=")->status_is(200)->tx->res->json,
+        $t->get_ok($path)->tx->res->json, "$path?region=");
+    });
+  }
+};
+
+subtest 'a negative count is refused' => sub {
+  my $bad = { items => [ { item => 'Agave Juice', count => -5 } ] };
+  my $tool = ArcTest::tool(ArcTest::mcp(), 'calculate_requirements');
+  ok($tool->validate_input($bad), 'by the tool');
+  ok(!$tool->validate_input({ items => [ { item => 'Agave Juice', count => 0 } ] }), 'zero is not negative');
+  $t->post_ok('/api/requirements' => json => $bad)->status_is(400)->json_like('/error', qr/count/);
+  my $count = $t->get_ok('/openapi.json')->tx->res->json->{paths}{'/api/requirements'}{post}
+    {requestBody}{content}{'application/json'}{schema}{properties}{items}{items}{properties}{count};
+  is($count->{minimum}, 0, 'and the description says so');
+};
+
 subtest 'REST answers like the tools' => sub {
   my $mcp = ArcTest::mcp();
   for my $case (

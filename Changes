@@ -18,7 +18,7 @@ Revision history for MCP-ArcRaiders
   - calculate_requirements gives the materials to craft items, direct or
     resolved to raw materials
   - REST errors are JSON: 400 for bad input, 404 for what is not there, 502 when
-    the request to MetaForge fails
+    the request to MetaForge fails; the Docker image runs in production mode
   - The game data comes from MetaForge (https://metaforge.app/arc-raiders)
     through WWW::MetaForge 0.100; the server names it as the source
   - The release builds, tags (latest, <major>, <version>) and pushes the
