@@ -1,0 +1,17 @@
+---
+class: standard
+completed: 2026-12-24T18:16:36Z
+created: 2026-08-31T04:36:11Z
+id: 2
+priority: medium
+started: 2026-12-24T17:34:55Z
+status: done
+tags:
+- tests
+title: 'Test coverage gap: find_item_seller, get_active_events, get_map_data'
+updated: 2026-12-24T18:16:36Z
+---
+
+t/api.t exercises 8 tools but has no subtest for find_item_seller, get_active_events, or get_map_data. Fixtures already exist (incl. t/fixtures/map-data.json, mapped by MockUA via game-map-data). Add subtests driving each tool->code sub against the mocked API.
+
+Already done: t/api.t has get_active_events and get_map_data subtests, t/tools.t has find_item_seller. Full offline suite green against the local WWW::MetaForge 0.100 (48 tests; t/live.t skipped).
