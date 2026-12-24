@@ -36,6 +36,15 @@ MetaForge wherever you show its data. MCP 0.15 sends the instructions in its
 answer to `server/discover`, not in the `initialize` handshake of older protocol
 revisions.
 
+Answers are cached on disk and fetched again after a while:
+
+| Data | Fetched again after |
+|---|---|
+| items, ARCs, quests, hideout, map markers | 6 hours |
+| traders and Ermal | 1 hour |
+| weekly trials | 15 minutes, at the latest when the trial window ends |
+| event timers | the start of each hour |
+
 The distribution ships two executables:
 
 - `mcp-arcraiders` - MCP server over stdio

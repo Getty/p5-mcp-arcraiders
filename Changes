@@ -17,6 +17,9 @@ Revision history for MCP-ArcRaiders
     category, subcategory and search term, and list_maps
   - calculate_requirements gives the materials to craft items, direct or
     resolved to raw materials
+  - Answers from MetaForge are cached for 6 hours (items, ARCs, quests,
+    hideout, map markers), 1 hour (traders, Ermal) or 15 minutes (weekly
+    trials); event timers are fetched again each hour
   - REST errors are JSON: 400 for bad input, 404 for what is not there, 502 when
     the request to MetaForge fails; the Docker image runs in production mode
   - The game data comes from MetaForge (https://metaforge.app/arc-raiders)

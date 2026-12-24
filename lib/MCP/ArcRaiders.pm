@@ -19,6 +19,19 @@ our $SOURCE_TEXT = "ARC Raiders game data: $SOURCE_NAME, $SOURCE_URL";
 # silently returns the europe schedule)
 our @REGIONS = qw(europe north-america oceania east-asia brazil all);
 
+# Lifetime of the cached answers in seconds, per endpoint. Without one an
+# answer never expires. Events are not listed: event_timers_hourly fetches
+# them again at the start of each hour.
+our %CACHE_TTL = (
+  items         => 6 * 3600,
+  arcs          => 6 * 3600,
+  quests        => 6 * 3600,
+  hideout       => 6 * 3600,
+  map_data      => 6 * 3600,
+  traders       => 3600,       # Ermal's offers change weekly
+  weekly_trials => 15 * 60,    # also fetched again when the window ends
+);
+
 has api => (
   is      => 'ro',
   lazy    => 1,
@@ -45,8 +58,7 @@ has server => (
 
 sub _build_cache {
   my ($self) = @_;
-  # The trader offers (Ermal's change weekly) must not outlive a long-running server
-  return WWW::MetaForge::Cache->new(namespace => 'mcp-arcraiders', ttl => { traders => 3600 });
+  return WWW::MetaForge::Cache->new(namespace => 'mcp-arcraiders', ttl => { %CACHE_TTL });
 }
 
 sub _build_api {
@@ -901,7 +913,11 @@ L<WWW::MetaForge::ArcRaiders> instance. Can be injected for testing.
 
 =attr cache
 
-L<WWW::MetaForge::Cache> instance with namespace C<mcp-arcraiders>.
+L<WWW::MetaForge::Cache> instance with namespace C<mcp-arcraiders>. Its
+answers are fetched again after 6 hours (items, arcs, quests, hideout, map
+data), 1 hour (traders and Ermal) or 15 minutes (weekly trials, and at the
+latest when the trial window ends). Event timers are fetched again at the
+start of each hour.
 
 =attr json
 
