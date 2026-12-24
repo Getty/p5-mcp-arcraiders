@@ -276,6 +276,29 @@ sub _trial_window_to_hash {
   };
 }
 
+# Shared by the MCP tool and the REST route: the item search. With
+# includeComponents the items come with their relations, in the detail form.
+sub _search_items {
+  my ($self, %args) = @_;
+  my %params;
+  for my $key (qw(search id)) {
+    $params{$key} = $args{$key} if defined $args{$key} && length $args{$key};
+  }
+  $params{limit} = $args{limit} // 20;
+  $params{includeComponents} = 'true' if $args{includeComponents};
+
+  my $shaper = $args{includeComponents} ? '_item_details_to_hash' : '_item_to_hash';
+  return [ map { $self->$shaper($_) } @{ $self->api->items(%params) } ];
+}
+
+# Shared: the ARCs, with their loot unless include_loot is false
+sub _arcs {
+  my ($self, %args) = @_;
+  my %params;
+  $params{includeLoot} = 'true' if $args{include_loot} // 1;
+  return [ map { $self->_arc_to_hash($_) } @{ $self->api->arcs(%params) } ];
+}
+
 # Shared by the MCP tool and the REST route: Ermal's offers and services
 sub _ermal_result {
   my ($self) = @_;
@@ -444,17 +467,20 @@ sub _build_server {
           description => 'Maximum number of results (default: 20)',
           default     => 20,
         },
+        id => {
+          type        => 'string',
+          description => 'Only the item with this id (e.g., "anvil-ii")',
+        },
+        includeComponents => {
+          type        => 'boolean',
+          description => 'Return each item in full, with crafting components, recycle yield, sellers and usage (default: false)',
+          default     => 0,
+        },
       },
     },
     code => sub {
       my ($tool, $args) = @_;
-      my %params;
-      $params{search} = $args->{search} if $args->{search};
-      $params{limit}  = $args->{limit} // 20;
-
-      my $items = $self->api->items(%params);
-      my @results = map { $self->_item_to_hash($_) } @$items;
-      return $self->_to_json(\@results);
+      return $self->_to_json($self->_search_items(%$args{qw(search limit id includeComponents)}));
     },
   );
 
@@ -504,12 +530,7 @@ sub _build_server {
     },
     code => sub {
       my ($tool, $args) = @_;
-      my %params;
-      $params{includeLoot} = 'true' if $args->{include_loot} // 1;
-
-      my $arcs = $self->api->arcs(%params);
-      my @results = map { $self->_arc_to_hash($_) } @$arcs;
-      return $self->_to_json(\@results);
+      return $self->_to_json($self->_arcs(include_loot => $args->{include_loot}));
     },
   );
 
@@ -868,9 +889,11 @@ ChatGPT and other AI assistants.
 All game data comes from L<MetaForge|https://metaforge.app/arc-raiders>
 (L<https://metaforge.app/arc-raiders>) through L<WWW::MetaForge::ArcRaiders>.
 The MetaForge terms ask public projects to name the source with a link to
-that address; the server does so in its MCP server instructions and in the
-C<info> of the OpenAPI description, and so should every page or answer built
-on it.
+that address; the server does so in its MCP server instructions, in the
+C<info> of the OpenAPI description and on its info page, and so should every
+page or answer built on it. L<MCP::Server> 0.15 sends the instructions in its
+answer to C<server/discover>, not in the C<initialize> handshake of older
+protocol revisions.
 
 =attr api
 
@@ -898,7 +921,9 @@ Run the MCP server over stdio.
 
 =head1 AVAILABLE TOOLS
 
-All tools are available via MCP protocol and as REST endpoints.
+All tools are available via MCP protocol and as REST endpoints. The REST
+endpoints answer errors as JSON: 400 for bad input, 404 for what is not there,
+502 when the request to MetaForge fails.
 
 =head2 search_items
 
@@ -912,9 +937,13 @@ B<Parameters:>
 
 =item * C<limit> (integer, default: 20) - Maximum number of results
 
+=item * C<id> (string) - Only the item with this id
+
+=item * C<includeComponents> (boolean, default: false) - Return each item in full, as L</get_item_details> does
+
 =back
 
-B<REST:> C<GET /api/items?search=ferro&limit=10>
+B<REST:> C<GET /api/items?search=ferro&limit=10&includeComponents=true>
 
 =head2 get_item_details
 
@@ -928,7 +957,8 @@ B<Parameters:>
 
 =back
 
-B<REST:> C<GET /api/items/:name>
+B<REST:> C<GET /api/items/:name>. A slash in a name is sent as C<%2F>, here
+and in the other routes that take a name.
 
 =head2 get_arcs
 
@@ -942,7 +972,7 @@ B<Parameters:>
 
 =back
 
-B<REST:> C<GET /api/arcs>
+B<REST:> C<GET /api/arcs?include_loot=false>
 
 =head2 get_quests
 

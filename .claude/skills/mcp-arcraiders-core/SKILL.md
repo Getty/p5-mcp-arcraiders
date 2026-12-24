@@ -106,7 +106,7 @@ tool once against the real API (spaced requests, timeouts).
   class method.
 - `bin/mcp-arcraiders-http` — `Mojolicious::Lite` app serving `/mcp` (MCP over
   HTTP via `$mcp->server->to_action`), the REST `/api/*` tree, `/openapi.json`,
-  and a `/` info page. It prepends `$ENV{METAFORGE_LIB}` to `@INC` at BEGIN so a
+  and a `/` info page. It appends `$ENV{METAFORGE_LIB}` to `@INC` at BEGIN so a
   runtime-mounted upstream is found.
 
 ## Docker deployment
@@ -115,7 +115,7 @@ tool once against the real API (spaced requests, timeouts).
 out of the cpanfile and installs only *its* dependencies; the module itself is
 bind-mounted at runtime (`METAFORGE_LIB` + `PERL5LIB`, see
 `docker-compose.example.yml`). This keeps the fast-moving data layer editable
-without rebuilding. The cpanfile still declares `WWW::MetaForge >= 0.003` for
+without rebuilding. The cpanfile still declares `WWW::MetaForge >= 0.100` for
 CPAN/test installs — both facts are true and intentional; do not "fix" the
 apparent contradiction by adding it to the Docker install.
 
@@ -129,7 +129,7 @@ mounted volume so the MetaForge cache survives restarts.
 
 ## Upstream coupling (ZWILLING)
 
-`p5-www-metaforge` (module `WWW::MetaForge`, `>= 0.003`) is the twin that owns
+`p5-www-metaforge` (module `WWW::MetaForge`, `>= 0.100`) is the twin that owns
 all game data and the object model. This repo must never be modified to work
 around an upstream data gap — a missing field, a wrong shape, or a needed API
 method is a **karr ticket filed against `p5-www-metaforge`**, not a patch here.

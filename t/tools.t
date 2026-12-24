@@ -22,6 +22,14 @@ subtest 'the tool list' => sub {
   );
 };
 
+subtest 'search_items passes id and includeComponents to the API' => sub {
+  ok(data('search_items', { search => 'Adrenaline', includeComponents => 1 })->[0]{sold_by}, 'the full form');
+  like(($ua->requests)[-1], qr/[?&]includeComponents=true\b/, 'asked for the relations');
+  ok(!exists data('search_items', { id => 'anvil-ii' })->[0]{sold_by}, 'the short form by default');
+  like(($ua->requests)[-1], qr/[?&]id=anvil-ii\b/, 'the id goes to the API');
+  unlike(($ua->requests)[-1], qr/includeComponents/, 'without the relations');
+};
+
 subtest 'the server names its source' => sub {
   my $server = $mcp->server;
   like($server->instructions, qr{MetaForge}, 'the instructions name MetaForge');

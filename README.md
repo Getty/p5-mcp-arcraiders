@@ -22,16 +22,19 @@ app->start;
 MCP::ArcRaiders wraps [WWW::MetaForge::ArcRaiders](https://metacpan.org/pod/WWW::MetaForge::ArcRaiders)
 in [MCP::Server](https://metacpan.org/pod/MCP::Server) tools. It holds no game
 data of its own: items, ARCs, quests, traders, Ermal, the hideout, weekly trials,
-event timers and map markers all come from the MetaForge API. Responses are JSON
-strings; an empty result is a plain sentence.
+event timers and map markers all come from the MetaForge API. A tool answers
+with JSON; some answer an empty result with a plain sentence, others with an
+empty list.
 
 ## Data source
 
 All game data comes from [MetaForge](https://metaforge.app/arc-raiders)
 (<https://metaforge.app/arc-raiders>). The MetaForge terms ask public projects to
 name the source with a link to that address. The server does so in its MCP
-instructions and in the `info` of its OpenAPI description; name MetaForge wherever
-you show its data.
+instructions, in the `info` of its OpenAPI description and on its `/` page; name
+MetaForge wherever you show its data. MCP 0.15 sends the instructions in its
+answer to `server/discover`, not in the `initialize` handshake of older protocol
+revisions.
 
 The distribution ships two executables:
 
@@ -43,10 +46,11 @@ The distribution ships two executables:
 
 | Tool | REST route | Purpose |
 |---|---|---|
-| `search_items` | `GET /api/items` | search items by `search`, limited by `limit` |
+| `search_items` | `GET /api/items` | search items by `search` or `id`, limited by `limit`; `includeComponents` for the full form |
 | `get_item_details` | `GET /api/items/:name` | full details of an item by name: components, recycling both ways, sellers, usage, ARC drops, mods, locations |
-| `get_arcs` | `GET /api/arcs` | ARC enemies, optionally with loot |
-| `get_quests` | `GET /api/quests` | all quests (every page) with rewards and manifest |
+| `get_arcs` | `GET /api/arcs` | ARC enemies; `include_loot` (default on) |
+| `get_quests` | `GET /api/quests` | overview of all quests (every page); `trader`, `name` |
+| `get_quest_details` | `GET /api/quests/:quest` | one quest in full, with rewards and manifest |
 | `get_traders` | `GET /api/traders` | traders and their inventories |
 | `find_item_seller` | `GET /api/items/:name/sellers` | which trader or Ermal offer sells an item |
 | `get_ermal` | `GET /api/ermal` | Ermal's offers and permanent services |
@@ -85,6 +89,11 @@ Claude Desktop connects to the MCP endpoint:
   }
 }
 ```
+
+The REST API answers errors as JSON: 400 for bad input, 404 for what is not
+there, 502 when the request to MetaForge fails. A slash in an item or quest name
+is sent as `%2F`; a proxy in front of the server has to let that through. Boolean
+query parameters are off with `0`, `false`, `no` or `off`.
 
 ### ChatGPT Actions
 

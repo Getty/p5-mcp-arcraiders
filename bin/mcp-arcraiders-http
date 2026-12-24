@@ -25,9 +25,9 @@ get '/' => sub ($c) {
     endpoints => {
       mcp  => '/mcp (Claude MCP protocol)',
       rest => {
-        items         => 'GET /api/items?search=&limit=',
-        item          => 'GET /api/items/:name',
-        arcs          => 'GET /api/arcs',
+        items         => 'GET /api/items?search=&limit=&id=&includeComponents=',
+        item          => 'GET /api/items/:name (a slash in a name as %2F)',
+        arcs          => 'GET /api/arcs?include_loot=',
         quests        => 'GET /api/quests?trader=&name=',
         quest         => 'GET /api/quests/:quest',
         traders       => 'GET /api/traders',
@@ -73,6 +73,8 @@ get '/openapi.json' => sub ($c) {
           parameters  => [
             { name => 'search', in => 'query', schema => { type => 'string' }, description => 'Search term' },
             { name => 'limit', in => 'query', schema => { type => 'integer', default => 20 }, description => 'Max results' },
+            { name => 'id', in => 'query', schema => { type => 'string' }, description => 'Only the item with this id' },
+            { name => 'includeComponents', in => 'query', schema => { type => 'boolean', default => \0 }, description => 'Return each item in full, with crafting components, recycle yield, sellers and usage' },
           ],
           responses => { 200 => { description => 'List of items' } },
         },
@@ -82,7 +84,7 @@ get '/openapi.json' => sub ($c) {
           operationId => 'getItemDetails',
           summary     => 'Get item details including crafting components, recycle yield, sellers and usage',
           parameters  => [
-            { name => 'name', in => 'path', required => \1, schema => { type => 'string' } },
+            { name => 'name', in => 'path', required => \1, schema => { type => 'string' }, description => 'Exact or partial item name; a slash is sent as %2F' },
           ],
           responses => { 200 => { description => 'Item details' } },
         },
@@ -91,6 +93,9 @@ get '/openapi.json' => sub ($c) {
         get => {
           operationId => 'getArcs',
           summary     => 'Get ARCs with their loot drops',
+          parameters  => [
+            { name => 'include_loot', in => 'query', schema => { type => 'boolean', default => \1 }, description => 'Include loot drop information' },
+          ],
           responses   => { 200 => { description => 'List of ARCs' } },
         },
       },
@@ -110,7 +115,7 @@ get '/openapi.json' => sub ($c) {
           operationId => 'getQuestDetails',
           summary     => 'Get one quest in full: description, objectives, items, rewards and manifest',
           parameters  => [
-            { name => 'quest', in => 'path', required => \1, schema => { type => 'string' }, description => 'Quest id or exact name' },
+            { name => 'quest', in => 'path', required => \1, schema => { type => 'string' }, description => 'Quest id or exact name; a slash is sent as %2F' },
           ],
           responses => { 200 => { description => 'The quest' } },
         },
@@ -127,7 +132,7 @@ get '/openapi.json' => sub ($c) {
           operationId => 'findItemSeller',
           summary     => 'Find which traders (and which of Ermal\'s offers) sell an item, by exact name',
           parameters  => [
-            { name => 'name', in => 'path', required => \1, schema => { type => 'string' }, description => 'Exact item name' },
+            { name => 'name', in => 'path', required => \1, schema => { type => 'string' }, description => 'Exact item name; a slash is sent as %2F' },
           ],
           responses => { 200 => { description => 'The sellers of the item' }, 404 => { description => 'Nobody sells the item' } },
         },
@@ -206,15 +211,16 @@ get '/openapi.json' => sub ($c) {
               'application/json' => {
                 schema => {
                   type => 'object',
+                  required => ['items'],
                   properties => {
-                    items     => { type => 'array', items => { type => 'object', properties => { item => { type => 'string' }, count => { type => 'integer' } } } },
-                    base_only => { type => 'boolean', description => 'Resolve to raw materials only' },
+                    items     => { type => 'array', items => { type => 'object', required => ['item'], properties => { item => { type => 'string' }, count => { type => 'integer', default => 1 } } } },
+                    base_only => { type => 'boolean', default => \0, description => 'Resolve to raw materials only' },
                   },
                 },
               },
             },
           },
-          responses => { 200 => { description => 'Required materials' } },
+          responses => { 200 => { description => 'Required materials' }, 400 => { description => 'Bad input' } },
         },
       },
     },
@@ -224,21 +230,61 @@ get '/openapi.json' => sub ($c) {
 #
 # REST API endpoints
 #
+# Path placeholders are relaxed (#) or wildcard (*) ones: names carry dots
+# ("Combat Mk. 1") and may carry slashes, which arrive as %2F.
 
-get '/api/items' => sub ($c) {
-  my %params;
-  for my $key (qw(search limit id includeComponents)) {
-    my $val = $c->param($key);
-    $params{$key} = $val if defined $val;
-  }
-  $params{limit} //= 20;
-
-  my $items = $api->items(%params);
-  my $detailed = $params{includeComponents};
-  $c->render(json => [ map { $detailed ? _item_detail($_) : _item_hash($_) } @$items ]);
+# The REST routes answer every failure as JSON. What MetaForge says is missing
+# is a 404, any other failure of MetaForge a 502; the details go to the log.
+hook around_dispatch => sub ($next, $c) {
+  return $next->() unless $c->req->url->path->to_string =~ m{\A/api/};
+  return if eval { $next->(); 1 };
+  my $error = $@;
+  $c->app->log->error($error);
+  my ($status, $message)
+    = $error =~ /\AAPI request failed: 404\b/ ? (404, 'Not found')
+    : $error =~ /\A(?:API request failed|Failed to parse JSON response|the pagination stopped)/
+    ? (502, 'The request to MetaForge failed')
+    : (500, 'Internal server error');
+  $c->render(json => { error => $message }, status => $status);
 };
 
-get '/api/items/:name' => sub ($c) {
+sub _bad_request ($c, $message) {
+  return $c->render(json => { error => $message }, status => 400);
+}
+
+# The MCP tool of a route, whose input schema the route shares
+sub _tool ($name) {
+  my ($tool) = grep { $_->name eq $name } @{ $mcp->server->tools };
+  return $tool;
+}
+
+# A boolean query parameter: absent or empty is the default; 0, false, no and
+# off are false
+sub _flag ($c, $name, $default = 0) {
+  my $value = $c->param($name);
+  return $default unless defined $value && length $value;
+  return $value =~ /\A(?:0|false|no|off)\z/i ? 0 : 1;
+}
+
+get '/api/items' => sub ($c) {
+  my $limit = $c->param('limit') // '';
+  return _bad_request($c, 'limit must be an integer') unless $limit =~ /\A[0-9]*\z/;
+  $c->render(json => $mcp->_search_items(
+    (map { ($_ => scalar $c->param($_)) } qw(search id)),
+    limit             => length $limit ? $limit : undef,
+    includeComponents => _flag($c, 'includeComponents'),
+  ));
+};
+
+get '/api/items/*name/sellers' => sub ($c) {
+  my $sellers = $mcp->_item_sellers($c->param('name'));
+  return $c->render(json => { error => 'No traders found selling this item' }, status => 404) unless @$sellers;
+  # The same encoder as the tool: the sellers hold upstream objects. It hands
+  # over characters, so render them as text, which Mojolicious encodes once.
+  $c->render(text => $mcp->_to_json($sellers), format => 'json');
+};
+
+get '/api/items/*name' => sub ($c) {
   my $name = $c->param('name');
   my $items = $api->items(search => $name, limit => 5, includeComponents => 'true');
 
@@ -248,15 +294,14 @@ get '/api/items/:name' => sub ($c) {
 };
 
 get '/api/arcs' => sub ($c) {
-  my $arcs = $api->arcs(includeLoot => 'true');
-  $c->render(json => [ map { _arc_hash($_) } @$arcs ]);
+  $c->render(json => $mcp->_arcs(include_loot => _flag($c, 'include_loot', 1)));
 };
 
 get '/api/quests' => sub ($c) {
   $c->render(json => $mcp->_quest_overview(trader => $c->param('trader'), name => $c->param('name')));
 };
 
-get '/api/quests/:quest' => sub ($c) {
+get '/api/quests/*quest' => sub ($c) {
   my $quest = $mcp->_quest_details($c->param('quest'));
   return $c->render(json => { error => 'Not found' }, status => 404) unless $quest;
   $c->render(json => $quest);
@@ -265,13 +310,6 @@ get '/api/quests/:quest' => sub ($c) {
 get '/api/traders' => sub ($c) {
   my $traders = $api->traders;
   $c->render(json => [ map { _trader_hash($_) } @$traders ]);
-};
-
-get '/api/items/:name/sellers' => sub ($c) {
-  my $sellers = $mcp->_item_sellers($c->param('name'));
-  return $c->render(json => { error => 'No traders found selling this item' }, status => 404) unless @$sellers;
-  # The same encoder as the tool: the sellers hold upstream objects
-  $c->render(data => $mcp->_to_json($sellers), format => 'json');
 };
 
 get '/api/ermal' => sub ($c) {
@@ -290,8 +328,7 @@ get '/api/hideout' => sub ($c) {
 };
 
 get '/api/weekly-trials' => sub ($c) {
-  my $all = $c->param('include_all') // '';
-  $c->render(json => $mcp->_weekly_trials_result(include_all => $all !~ /\A(?:|0|false|no)\z/i));
+  $c->render(json => $mcp->_weekly_trials_result(include_all => _flag($c, 'include_all')));
 };
 
 # The events of a region; an unknown region would silently answer with europe
@@ -320,13 +357,16 @@ get '/api/maps' => sub ($c) {
   $c->render(json => [ map { { id => $_, name => $names{$_} } } $api->maps ]);
 };
 
-get '/api/maps/:map' => sub ($c) {
+get '/api/maps/#map' => sub ($c) {
   my $map = $c->param('map');
   my $category = $c->param('category');
   my $subcategory = $c->param('subcategory');
   my $search = $c->param('search');
 
-  return $c->render(json => { error => 'category parameter is required' }, status => 400) unless $category;
+  return _bad_request($c, 'category parameter is required') unless $category;
+  my @categories = @{ _tool('get_map_data')->input_schema->{properties}{category}{enum} };
+  return _bad_request($c, 'category must be one of: ' . join(', ', @categories))
+    unless grep { $_ eq $category } @categories;
 
   my $markers = $api->map_data(map => $map);
 
@@ -340,9 +380,13 @@ get '/api/maps/:map' => sub ($c) {
 };
 
 post '/api/requirements' => sub ($c) {
-  my $data = $c->req->json // {};
-  my $items = $data->{items} // [];
-  my $base_only = $data->{base_only} // 0;
+  my $data = $c->req->json;
+  # The same checks as the MCP tool; validate_input is true for bad input
+  return _bad_request($c, 'the body must be a JSON object with items, a list of {item: string, count: integer},'
+      . ' and an optional boolean base_only')
+    unless ref $data eq 'HASH' && !_tool('calculate_requirements')->validate_input($data);
+  my $items = $data->{items};
+  my $base_only = $data->{base_only};
 
   my $result;
   if ($base_only) {
@@ -359,9 +403,7 @@ post '/api/requirements' => sub ($c) {
 };
 
 # Helper functions: the shapers of MCP::ArcRaiders, so MCP and REST answer alike
-sub _item_hash ($item)    { $mcp->_item_to_hash($item) }
 sub _item_detail ($item)  { $mcp->_item_details_to_hash($item) }
-sub _arc_hash ($arc)      { $mcp->_arc_to_hash($arc) }
 sub _trader_hash ($trader) { $mcp->_trader_to_hash($trader) }
 sub _event_hash ($event)  { $mcp->_event_to_hash($event) }
 sub _marker_hash ($marker) { $mcp->_marker_to_hash($marker) }
