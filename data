@@ -1,0 +1,17 @@
+---
+class: standard
+completed: 2026-12-24T18:16:45Z
+created: 2026-08-31T04:36:15Z
+id: 3
+priority: low
+started: 2026-12-24T17:35:01Z
+status: done
+tags:
+- surface-sync
+title: REST /api/items exposes params absent from MCP search_items
+updated: 2026-12-24T18:16:45Z
+---
+
+GET /api/items accepts id and includeComponents (bin/mcp-arcraiders-http) but the MCP search_items tool (lib/MCP/ArcRaiders.pm) only exposes search + limit. Reconcile the two surfaces: either expose the extra params in the MCP tool or drop them from REST, per the three-surface invariant.
+
+Uncommitted: search_items takes id and includeComponents (MCP, OpenAPI), get_arcs include_loot also on REST/OpenAPI; shared _search_items/_arcs. includeComponents=0/false on REST now gives the short form. Parameter parity test in t/rest.t (red before, green now).
