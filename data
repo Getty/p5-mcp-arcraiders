@@ -1,0 +1,15 @@
+---
+class: standard
+completed: 2026-12-24T18:17:24Z
+created: 2026-12-24T17:58:41Z
+id: 9
+priority: high
+started: 2026-12-24T18:00:11Z
+status: done
+title: 'cpanfile: MCP 0.15, the first with instructions'
+updated: 2026-12-24T18:17:24Z
+---
+
+cpanfile asks for MCP 0.06. With 0.06 t/tools.t dies: no method "instructions" on MCP::Server; it came with 0.15.
+
+Uncommitted: cpanfile MCP 0.15; suite green with MCP 0.15 installed under /dev/shm. Source instructions arrive in server/discover only; MCP 0.15 omits them from the legacy initialize answer (decision needed, documented in README/POD).
